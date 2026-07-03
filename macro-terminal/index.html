@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>IMPLIED MACRO — terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink:#0D131C; --panel:#131B27; --panel-2:#171F2D; --hairline:#26313F;
+    --text:#E7E2D6; --muted:#8A94A6; --faint:#5C6675; --amber:#E5A13C;
+    --up:#57C994; --down:#E06A5F; --blue:#7EA6E0;
+    --mono:'IBM Plex Mono',ui-monospace,monospace; --sans:'IBM Plex Sans',system-ui,sans-serif;
+  }
+  html[data-theme='red'] { --ink:#060404; --panel:#100B0B; --panel-2:#181010; --hairline:#2E1D1D;
+    --text:#F1E9E7; --muted:#A08F8C; --faint:#6E5B58; --amber:#E5484D; }
+  html[data-theme='green'] { --ink:#040704; --panel:#0A120B; --panel-2:#0F1A10; --hairline:#1E3222;
+    --text:#E4EFE3; --muted:#8CA491; --faint:#5A7560; --amber:#4AD97B; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:var(--ink)}
+  body{font-family:var(--sans);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1400px 500px at 70% -10%, color-mix(in srgb, var(--amber) 5%, transparent), transparent 60%),var(--ink)}
+  .wrap{max-width:1720px;margin:0 auto;padding:0 18px 60px}
+  a{color:var(--muted)}
+
+  /* ---------- Masthead ---------- */
+  header{display:flex;align-items:center;gap:18px;padding:16px 0 12px;border-bottom:1px solid var(--hairline);flex-wrap:wrap;position:sticky;top:0;background:var(--ink);z-index:50}
+  .wordmark{font-family:var(--mono);font-weight:600;font-size:17px;letter-spacing:.12em;white-space:nowrap}
+  .wordmark .slash{color:var(--amber)}
+  .tabs{display:flex;gap:2px;flex:1}
+  .tab{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;background:none;border:none;color:var(--muted);
+    padding:8px 14px;cursor:pointer;border-bottom:2px solid transparent}
+  .tab:hover{color:var(--text)}
+  .tab.active{color:var(--amber);border-bottom-color:var(--amber)}
+  .mast-tools{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+  select#theme,#refresh,.picker summary{font-family:var(--mono);font-size:11px;letter-spacing:.06em;background:var(--panel);
+    border:1px solid var(--hairline);color:var(--muted);padding:6px 10px;border-radius:3px;cursor:pointer;list-style:none}
+  select#theme:hover,#refresh:hover,.picker summary:hover{border-color:var(--amber);color:var(--amber)}
+  #refresh:focus-visible,.tab:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  .picker{position:relative}
+  .picker summary::-webkit-details-marker{display:none}
+  .picker-pop{position:absolute;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--hairline);
+    border-radius:4px;padding:10px 14px;min-width:240px;z-index:60;max-height:70vh;overflow:auto}
+  .picker-pop label{display:flex;gap:8px;align-items:center;font-family:var(--mono);font-size:11.5px;color:var(--muted);
+    padding:5px 0;cursor:pointer;white-space:nowrap}
+  .picker-pop label:hover{color:var(--text)}
+  .picker-pop input{accent-color:var(--amber)}
+
+  /* ---------- Board (masonry columns) ---------- */
+  .board{columns:340px;column-gap:14px;margin-top:14px}
+  .widget{break-inside:avoid;background:var(--panel);border:1px solid var(--hairline);border-radius:5px;
+    margin:0 0 14px;overflow:hidden}
+  .w-head{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--hairline)}
+  .w-dot{width:6px;height:6px;border-radius:50%;background:var(--amber)}
+  .w-title{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;color:var(--text);font-weight:500;flex:1}
+  .w-tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--faint)}
+  .w-body{padding:12px 14px}
+  .w-foot{border-top:1px solid var(--hairline);padding:10px 14px;font-size:11.8px;color:var(--muted);line-height:1.55}
+  .w-foot .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;color:var(--amber)}
+  .meta{font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.9}
+  .meta b{color:var(--text);font-weight:600;font-size:15px}
+  .chip{font-family:var(--mono);font-size:10.5px;padding:2px 7px;border-radius:3px;background:var(--panel-2)}
+  .up{color:var(--up)} .down{color:var(--down)}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-family:var(--mono);font-size:10px;color:var(--muted);margin:6px 0}
+  .legend .sw{display:inline-block;width:13px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+  .empty{font-size:12.5px;color:var(--faint);padding:6px 0}
+  .interp{font-size:12px;color:var(--muted);line-height:1.55;margin-top:8px}
+
+  /* gauges */
+  .gauge{margin-bottom:14px}
+  .gauge-name{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--muted)}
+  .gauge-read{font-size:14px;font-weight:600;margin:3px 0 8px}
+  .track{position:relative;height:6px;background:var(--panel-2);border-radius:3px}
+  .track::after{content:'';position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--hairline)}
+  .needle{position:absolute;top:-4px;width:3px;height:14px;border-radius:2px;background:var(--amber);left:50%;transition:left .9s cubic-bezier(.25,.9,.3,1)}
+  .ends{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9.5px;color:var(--faint);margin-top:6px}
+  .gauge-why{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:8px}
+  @media (prefers-reduced-motion:reduce){.needle{transition:none}}
+
+  /* snapshot rows / heat / sens */
+  .snap-row{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:11.5px;padding:6px 0;border-bottom:1px solid var(--hairline)}
+  .snap-row:last-child{border-bottom:none}
+  .snap-row .sk{color:var(--muted)} .snap-row .sv{color:var(--text);font-weight:500;text-align:right}
+  .heat{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .tile{border:1px solid var(--hairline);border-radius:4px;padding:8px 9px}
+  .t-name{font-size:10.5px;color:var(--text)} .t-tkr{font-family:var(--mono);font-size:9px;color:var(--faint);letter-spacing:.06em}
+  .t-ret{font-family:var(--mono);font-size:10px;margin-top:5px;display:flex;justify-content:space-between}
+  .sens-row{display:grid;grid-template-columns:104px 1fr 64px;align-items:center;gap:8px;padding:4px 0}
+  .sens-name{font-size:11px;color:var(--muted)}
+  .sens-bar-wrap{position:relative;height:9px;background:var(--panel-2);border-radius:2px}
+  .sens-bar-wrap::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--hairline)}
+  .sens-bar{position:absolute;top:1px;bottom:1px;border-radius:2px}
+  .sens-val{font-family:var(--mono);font-size:10.5px;text-align:right}
+  .quad-note{font-family:var(--mono);font-size:10px;color:var(--faint);margin-top:6px;line-height:1.6}
+  .regime-name{font-family:var(--mono);font-size:17px;font-weight:600;color:var(--amber);letter-spacing:.05em;margin:2px 0 6px}
+
+  /* chart tooltip */
+  .tip{position:fixed;z-index:200;pointer-events:none;background:var(--panel-2);border:1px solid var(--hairline);
+    border-radius:4px;padding:7px 10px;font-family:var(--mono);font-size:11px;color:var(--muted);opacity:0;transition:opacity .12s;line-height:1.7}
+  .tip b{color:var(--text)} .tip-d{color:var(--faint);font-size:10px;letter-spacing:.06em}
+  svg[data-chart]{cursor:crosshair}
+
+  /* wires */
+  .wire{border:1px solid var(--hairline);border-radius:5px;background:var(--panel);margin-top:12px;overflow:hidden}
+  .wire-bar{display:flex;align-items:center;gap:2px;padding:8px 12px;border-bottom:1px solid var(--hairline);background:var(--panel-2)}
+  .wf{font-family:var(--mono);font-size:10px;letter-spacing:.1em;background:none;border:none;color:var(--muted);padding:5px 10px;cursor:pointer;border-radius:3px}
+  .wf:hover{color:var(--text)} .wf.active{background:var(--amber);color:var(--ink);font-weight:600}
+  .wire-count{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--faint)}
+  .wire-item{display:grid;grid-template-columns:34px 96px 104px 1fr 82px;gap:10px;align-items:center;
+    padding:8px 12px;border-bottom:1px solid var(--hairline)}
+  .wire-item:hover{background:var(--panel-2)}
+  .wire-item:last-child{border-bottom:none}
+  .wire-num{font-family:var(--mono);font-size:10px;color:var(--faint);text-align:right}
+  .wire-sent{display:flex;align-items:center;gap:6px}
+  .sbar{width:44px;height:8px;background:var(--panel-2);border:1px solid var(--hairline);border-radius:2px;position:relative;overflow:hidden}
+  .sbar i{position:absolute;top:0;bottom:0;left:0;display:block}
+  .sval{font-family:var(--mono);font-size:10.5px;min-width:38px}
+  .wire-src{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wire-title{font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--amber);text-decoration:none;display:block;min-width:0}
+  .wire-title:hover{color:var(--text)}
+  .wire-time{font-family:var(--mono);font-size:10px;color:var(--faint);text-align:right;white-space:nowrap}
+  @media (max-width:760px){.wire-item{grid-template-columns:28px 84px 1fr 70px}.wire-src{display:none}}
+  .wire-empty{padding:14px;font-size:12.5px;color:var(--faint)}
+  .section-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;color:var(--faint);margin:26px 0 4px}
+
+  /* thesis */
+  .thesis{max-width:900px;margin-top:18px}
+  .thesis-date{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--faint)}
+  .thesis h2{font-family:var(--mono);font-size:12.5px;letter-spacing:.16em;color:var(--amber);font-weight:600;margin:26px 0 10px}
+  .thesis p{font-size:14.5px;line-height:1.8;color:var(--text)}
+  .thesis .wl{font-family:var(--mono);font-size:12.5px;color:var(--muted);line-height:2}
+  .notice{margin-top:18px;border:1px solid var(--amber);border-radius:4px;padding:16px 18px;font-size:13.5px;line-height:1.65;background:color-mix(in srgb, var(--amber) 6%, transparent)}
+  .notice code{font-family:var(--mono);font-size:12px;color:var(--amber)}
+  footer{margin-top:40px;border-top:1px solid var(--hairline);padding-top:16px;font-size:12px;color:var(--faint);line-height:1.7}
+  .hidden{display:none}
+  canvas{display:block;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="wordmark">IMPLIED<span class="slash">/</span>MACRO</div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="terminal">TERMINAL</button>
+      <button class="tab" data-tab="thesis">DAILY THESIS</button>
+      <button class="tab" data-tab="wires">WIRES</button>
+    </nav>
+    <div class="mast-tools">
+      <details class="picker" id="picker">
+        <summary>WIDGETS ▾</summary>
+        <div class="picker-pop" id="picker-pop"></div>
+      </details>
+      <select id="theme" aria-label="Color theme">
+        <option value="">AMBER/DARK</option>
+        <option value="red">RED/BLACK</option>
+        <option value="green">GREEN/BLACK</option>
+      </select>
+      <span id="stamp">—</span>
+      <button id="refresh" type="button">REFRESH</button>
+    </div>
+  </header>
+
+  <div id="setup-notice"></div>
+
+  <section id="tab-terminal">
+    <div class="board" id="board"></div>
+  </section>
+
+  <section id="tab-thesis" class="hidden">
+    <div class="thesis" id="thesis"><p class="empty">Building today\u2019s thesis from the data…</p></div>
+  </section>
+
+  <section id="tab-wires" class="hidden">
+    <p class="section-label">NEWS WIRE — FED · BLS · MARKETS</p>
+    <div class="wire" id="wire"><div class="wire-empty">Loading headlines…</div></div>
+    <p class="section-label">WASHINGTON WIRE — CONGRESSIONAL ACTIVITY</p>
+    <div class="wire" id="wire-dc"><div class="wire-empty">Loading…</div></div>
+  </section>
+
+  <footer>
+    Sources: FRED (St. Louis Fed), Board of Governors H.4.1 &amp; H.15, BLS, Cboe, Chicago Fed, ICE BofA via FRED, Yahoo Finance/Stooq for sector ETFs, Congress.gov.
+    All scores and the daily thesis are generated by transparent rules over public data — an educational study aid, not investment advice.
+  </footer>
+</div>
+
+<script>
+/* ================= helpers ================= */
+const $=id=>document.getElementById(id);
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const last=o=>o[o.length-1];
+const state={}; let scores=null, regime=null, sectorState=null, newsState=null, volState=null;
+function valueDaysAgo(obs,days){const t=new Date(last(obs).date);t.setDate(t.getDate()-days);
+  for(let i=obs.length-1;i>=0;i--)if(new Date(obs[i].date)<=t)return obs[i];return obs[0];}
+function yoy(obs){const r=[];for(let i=12;i<obs.length;i++)r.push({date:obs[i].date,value:(obs[i].value/obs[i-12].value-1)*100});return r;}
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const word=(s,a,b,c)=>s<-30?a:s>30?c:b;
+const sgn=(v,d=1)=>(v>=0?'+':'')+v.toFixed(d);
+function timeAgo(ds){const t=new Date(ds).getTime();if(!t)return'';const h=Math.round((Date.now()-t)/36e5);
+  return h<1?'now':h<24?`${h}h ago`:`${Math.round(h/24)}d ago`;}
+function loadScript(src){return new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`))return res();
+  const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
+
+const START=(()=>{const d=new Date();d.setFullYear(d.getFullYear()-3);return d.toISOString().slice(0,10);})();
+async function fetchSeries(id){
+  const r=await fetch(`/api/fred?series=${id}&start=${START}`);
+  const j=await r.json();
+  if(!r.ok)throw new Error(j.error||`HTTP ${r.status}`);
+  if(!j.observations||!j.observations.length)throw new Error('no data');
+  return j.observations;
+}
+const TRANSFORM={CPIAUCSL:o=>yoy(o),PCEPILFE:o=>yoy(o),WTREGEN:o=>o.map(x=>({date:x.date,value:x.value/1000})),JTSJOL:o=>o.map(x=>({date:x.date,value:x.value/1000})),ICSA:o=>o.map(x=>({date:x.date,value:x.value/1000})),WALCL:o=>o.map(x=>({date:x.date,value:x.value/1e6}))};
+const ALL_SERIES=['DFF','DGS2','DGS10','T10Y2Y','WALCL','RRPONTSYD','CPIAUCSL','UNRATE','T10YIE','VIXCLS','NFCI',
+  'BAMLH0A0HYM2','DFII10','ICSA','DCOILWTICO','SOFR','IORB','DFEDTARU','DFEDTARL','DGS3MO','DGS1','DGS5','DGS30','PCEPILFE','WTREGEN','GDPNOW','SAHMREALTIME','PAYEMS','JTSJOL'];
+
+function netLiquidity(){
+  if(!state.WALCL||!state.RRPONTSYD||!state.WTREGEN)return null;
+  const at=(obs,date)=>{let v=obs[0].value;for(let i=obs.length-1;i>=0;i--){if(obs[i].date<=date){v=obs[i].value;break;}}return v;};
+  return state.WALCL.obs.map(o=>({date:o.date,value:o.value-at(state.RRPONTSYD.obs,o.date)/1000-at(state.WTREGEN.obs,o.date)/1000}));
+}
+function hedgePressure(){
+  if(!volState||volState.error||volState.vix===undefined)return null;
+  const v=volState;
+  const slope=v.vix3m!==undefined?(v.vix3m-v.vix)/v.vix:null;
+  const comps=[];
+  if(slope!==null)comps.push([clamp((0.08-slope)/0.16,0,1),.35]);
+  if(v.vvix!==undefined)comps.push([clamp((v.vvix-85)/45,0,1),.25]);
+  if(v.skew!==undefined)comps.push([clamp((v.skew-120)/40,0,1),.2]);
+  comps.push([clamp((v.vix-13)/22,0,1),.2]);
+  const wsum=comps.reduce((n,c)=>n+c[1],0);
+  const p=Math.round(100*comps.reduce((n,c)=>n+c[0]*c[1],0)/wsum);
+  const label=p>=75?'EXTREME':p>=50?'ELEVATED':p>=25?'NORMAL':'LOW';
+  return {p,label,slope,contango:slope!==null?slope>0:null};
+}
+
+/* ================= charts ================= */
+const CHARTS=new Map();let chartSeq=0;
+function lineChart(defs,yFmt,H=220){
+  const W=680,L=52,R=10,T=10,B=24;
+  const all=defs.flatMap(d=>d.obs);if(!all.length)return'';
+  const xs=all.map(o=>+new Date(o.date)),ys=all.map(o=>o.value);
+  const x0=Math.min(...xs),x1=Math.max(...xs);
+  let y0=Math.min(...ys),y1=Math.max(...ys);const pad=(y1-y0)*.08||.25;y0-=pad;y1+=pad;
+  const X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>T+(1-(v-y0)/(y1-y0))*(H-T-B);
+  let g='';
+  for(let i=0;i<=4;i++){const v=y0+(y1-y0)*i/4;
+    g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--hairline)"/>`+
+       `<text x="${L-7}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--faint)" font-family="IBM Plex Mono,monospace">${yFmt(v)}</text>`;}
+  const span=(x1-x0)/864e5, step=span>500?6:span>250?4:2;
+  const d=new Date(x0);d.setDate(1);d.setMonth(d.getMonth()+1);
+  for(;+d<=x1;d.setMonth(d.getMonth()+step))
+    g+=`<text x="${X(+d).toFixed(1)}" y="${H-7}" text-anchor="middle" font-size="9.5" fill="var(--faint)" font-family="IBM Plex Mono,monospace">${d.toLocaleDateString('en-US',{month:'short',year:span>400?'2-digit':undefined})}</text>`;
+  for(const sd of defs){const pts=sd.obs.map(o=>`${X(+new Date(o.date)).toFixed(1)},${Y(o.value).toFixed(1)}`).join(' ');
+    g+=`<polyline points="${pts}" fill="none" stroke="${sd.color}" stroke-width="${sd.width||1.5}"${sd.dashed?' stroke-dasharray="5 4"':''} vector-effect="non-scaling-stroke"/>`;}
+  // hover layer
+  g+=`<line class="xh" x1="-20" x2="-20" y1="${T}" y2="${H-B}" stroke="var(--faint)" stroke-dasharray="3 3" opacity="0"/>`;
+  defs.forEach((sd,i)=>{g+=`<circle class="hp" data-s="${i}" r="3.2" cx="-20" cy="-20" fill="${sd.color}" opacity="0"/>`;});
+  const id='c'+(++chartSeq);
+  CHARTS.set(id,{defs,x0,x1,y0,y1,L,R,T,B,W,H,yFmt});
+  return `<svg data-chart="${id}" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g}</svg>`;
+}
+const tipEl=document.createElement('div');tipEl.className='tip';document.body.appendChild(tipEl);
+document.addEventListener('pointermove',e=>{
+  const svg=e.target&&e.target.closest?e.target.closest('svg[data-chart]'):null;
+  if(!svg){tipEl.style.opacity=0;document.querySelectorAll('svg[data-chart] .xh,svg[data-chart] .hp').forEach(n=>n.setAttribute('opacity',0));return;}
+  const c=CHARTS.get(svg.dataset.chart);if(!c)return;
+  const r=svg.getBoundingClientRect();
+  const vx=clamp((e.clientX-r.left)/r.width*c.W,c.L,c.W-c.R);
+  const t=c.x0+(vx-c.L)/(c.W-c.L-c.R)*(c.x1-c.x0);
+  const xh=svg.querySelector('.xh');xh.setAttribute('x1',vx);xh.setAttribute('x2',vx);xh.setAttribute('opacity',.7);
+  let html=`<div class="tip-d">${new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'})}</div>`;
+  const hps=svg.querySelectorAll('.hp');
+  c.defs.forEach((sd,i)=>{if(!sd.obs.length)return;
+    let lo=0,hi=sd.obs.length-1;
+    while(hi-lo>1){const m=(lo+hi)>>1;(+new Date(sd.obs[m].date)<t)?lo=m:hi=m;}
+    const o=Math.abs(+new Date(sd.obs[lo].date)-t)<=Math.abs(+new Date(sd.obs[hi].date)-t)?sd.obs[lo]:sd.obs[hi];
+    const px=c.L+(+new Date(o.date)-c.x0)/(c.x1-c.x0)*(c.W-c.L-c.R);
+    const py=c.T+(1-(o.value-c.y0)/(c.y1-c.y0))*(c.H-c.T-c.B);
+    const hp=hps[i];hp.setAttribute('cx',px.toFixed(1));hp.setAttribute('cy',py.toFixed(1));hp.setAttribute('opacity',sd.dashed?0:1);
+    if(!sd.dashed)html+=`<div><span style="color:${sd.color}">\u25cf</span> ${sd.label||''} <b>${c.yFmt(o.value)}</b></div>`;});
+  tipEl.innerHTML=html;tipEl.style.opacity=1;
+  const tw=tipEl.offsetWidth||140;
+  tipEl.style.left=Math.min(e.clientX+14,window.innerWidth-tw-8)+'px';
+  tipEl.style.top=(e.clientY+12)+'px';
+});
+function legendHtml(items){return `<div class="legend">${items.map(([c,l])=>`<span><span class="sw" style="background:${c}"></span>${l}</span>`).join('')}</div>`;}
+
+/* ================= scores & regime ================= */
+function computeScores(){
+  const need=['CPIAUCSL','T10YIE','DFF','WALCL','RRPONTSYD','NFCI','VIXCLS','T10Y2Y'];
+  if(!need.every(k=>state[k]))return;
+  const cpi=state.CPIAUCSL.latest.value, bei=state.T10YIE.latest.value;
+  const dffChg=state.DFF.latest.value-valueDaysAgo(state.DFF.obs,180).value;
+  const policy=clamp((cpi-2)/3*50,-50,50)+clamp((bei-2.3)/.7*25,-25,25)+clamp(dffChg/1.5*25,-25,25);
+  const walclPct=(state.WALCL.latest.value/valueDaysAgo(state.WALCL.obs,91).value-1)*100;
+  const rrpChg=state.RRPONTSYD.latest.value-valueDaysAgo(state.RRPONTSYD.obs,91).value;
+  const nfci=state.NFCI.latest.value;
+  const liq=clamp(walclPct/2*50,-50,50)+clamp(-rrpChg/400*25,-25,25)+clamp(-nfci/.5*25,-25,25);
+  const vix=state.VIXCLS.latest.value, curve=state.T10Y2Y.latest.value;
+  const risk=clamp((20-vix)/10*40,-40,40)+clamp(curve*30,-30,30)+clamp(-nfci/.5*30,-30,30);
+  scores={policy,liq,risk,detail:{cpi,bei,dffChg,walclPct,rrpChg,nfci,vix,curve}};
+}
+const REGIMES={
+  goldilocks:{name:'GOLDILOCKS',desc:'Growth holding up while inflation cools — historically the friendliest quadrant: both stocks and bonds tended to do well, and the Fed has room to ease.'},
+  reflation:{name:'REFLATION / OVERHEAT',desc:'Growth fine but inflation pressure building — historically favored commodities, energy, and value over long-duration assets; keeps the Fed hawkish.'},
+  stagflation:{name:'STAGFLATION RISK',desc:'Growth softening while inflation stays sticky — historically the hardest quadrant: cash and commodities held up best; bonds and equities both struggled.'},
+  slowdown:{name:'SLOWDOWN / DISINFLATION',desc:'Growth and inflation cooling together — historically favored bonds and defensives; markets trade recession odds against Fed-cut hopes.'},
+};
+function computeRegime(){
+  if(!state.UNRATE||!state.ICSA||!state.CPIAUCSL)return;
+  const uChg=state.UNRATE.latest.value-valueDaysAgo(state.UNRATE.obs,182).value;
+  const icsa=state.ICSA.latest.value;
+  const gdp=state.GDPNOW?state.GDPNOW.latest.value:null;
+  const growth=gdp!==null
+    ?clamp(-uChg/.6,-1,1)*40+clamp((245-icsa)/45,-1,1)*25+clamp((gdp-1.8)/2.5,-1,1)*35
+    :clamp(-uChg/.6,-1,1)*55+clamp((245-icsa)/45,-1,1)*45;
+  const cpiNow=state.CPIAUCSL.latest.value, cpiPrev=valueDaysAgo(state.CPIAUCSL.obs,182).value;
+  const infl=clamp((cpiNow-2)/2,-1,1)*60+clamp((cpiNow-cpiPrev)/1,-1,1)*40;
+  const key=growth>=0?(infl>=0?'reflation':'goldilocks'):(infl>=0?'stagflation':'slowdown');
+  regime={key,growth,infl};
+}
+
+/* ================= generic 3D surface engine ================= */
+async function makeSurface(el,grid,note){
+  el.innerHTML='<div class="empty">Loading 3D engine\u2026</div>';
+  try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');}catch(e){}
+  if(typeof THREE==='undefined'){el.innerHTML='<div class="empty">Could not load the 3D library (offline or blocked). Everything else still works.</div>';return;}
+  const cols=grid.length,rowsN=grid[0].length;
+  let vmin=1e9,vmax=-1e9;
+  for(const r of grid)for(const v of r){vmin=Math.min(vmin,v);vmax=Math.max(vmax,v);}
+  if(el._raf)cancelAnimationFrame(el._raf);
+  el.innerHTML='';
+  const wpx=el.clientWidth||440,hpx=280;
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setSize(wpx,hpx);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  el.appendChild(renderer.domElement);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(38,wpx/hpx,.1,100);camera.position.set(0,2.1,4.4);camera.lookAt(0,0,0);
+  const group=new THREE.Group();scene.add(group);
+  const geo=new THREE.PlaneGeometry(3.4,1.9,cols-1,rowsN-1);
+  const pos=geo.attributes.position,colors=[];
+  const amber=getComputedStyle(document.documentElement).getPropertyValue('--amber').trim()||'#E5A13C';
+  const cHi=new THREE.Color(amber),cLo=new THREE.Color('#274A66');
+  for(let i=0;i<pos.count;i++){
+    const xi=i%cols, zi=Math.floor(i/cols);
+    const v=grid[xi][zi], n=(v-vmin)/((vmax-vmin)||1);
+    pos.setXYZ(i,-1.7+3.4*xi/(cols-1), n*0.9, -0.95+1.9*zi/(rowsN-1));
+    const c=cLo.clone().lerp(cHi,n);colors.push(c.r,c.g,c.b);
+  }
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  group.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.92})));
+  group.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x000000,wireframe:true,transparent:true,opacity:.18})));
+  group.rotation.x=0.05;
+  let dragging=false,px0=0,py0=0,auto=true;
+  const cv=renderer.domElement;cv.style.cursor='grab';cv.style.touchAction='none';
+  cv.addEventListener('pointerdown',e=>{dragging=true;auto=false;px0=e.clientX;py0=e.clientY;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';});
+  cv.addEventListener('pointermove',e=>{if(!dragging)return;
+    group.rotation.y+=(e.clientX-px0)*.008;group.rotation.x=clamp(group.rotation.x+(e.clientY-py0)*.006,-.4,1.1);px0=e.clientX;py0=e.clientY;});
+  cv.addEventListener('pointerup',()=>{dragging=false;cv.style.cursor='grab';});
+  (function tick(){el._raf=requestAnimationFrame(tick);if(auto)group.rotation.y+=.0025;renderer.render(scene,camera);})();
+  const p=document.createElement('p');p.className='quad-note';p.textContent=note.replace('{range}',`${vmin.toFixed(1)}\u2013${vmax.toFixed(1)}`);
+  el.appendChild(p);
+}
+
+/* ================= widget registry ================= */
+const WIDGETS=[
+{id:'gauges',title:'STANCE GAUGES',tag:'REGIME',
+ why:'Policy sets the discount rate, liquidity sets how much money chases assets, risk appetite sets what multiple people will pay. Together they are the tide under every price.',
+ watch:'A gauge crossing zero — regime turns move markets more than levels do.',
+ render(el){if(!scores){el.innerHTML='<div class="empty">Waiting for data.</div>';return;}
+  const d=scores.detail;
+  const G=(name,score,neg,pos,why)=>`<div class="gauge"><div class="gauge-name">${name}</div>
+    <div class="gauge-read">${word(score,cap(neg),'Neutral / mixed',cap(pos))}</div>
+    <div class="track"><div class="needle" style="left:calc(${50+clamp(score,-100,100)/2}% - 1.5px)"></div></div>
+    <div class="ends"><span>${neg.toUpperCase()}</span><span>${pos.toUpperCase()}</span></div>
+    <p class="gauge-why">${why}</p></div>`;
+  el.innerHTML=G('POLICY',scores.policy,'dovish','hawkish',`CPI ${d.cpi.toFixed(1)}% vs 2% · breakevens ${d.bei.toFixed(2)}% · Fed Funds ${sgn(d.dffChg,2)}pp/6mo`)+
+   G('LIQUIDITY',scores.liq,'draining','expanding',`Balance sheet ${sgn(d.walclPct)}%/13wk · RRP ${sgn(d.rrpChg,0)}$B · NFCI ${d.nfci.toFixed(2)}`)+
+   G('RISK APPETITE',scores.risk,'risk-off','risk-on',`VIX ${d.vix.toFixed(1)} · 2s10s ${sgn(d.curve,2)}% · conditions ${d.nfci<0?'loose':'tight'}`);}},
+
+{id:'regime',title:'MACRO REGIME',tag:'REGIME',
+ why:'The growth × inflation quadrant is the oldest asset-allocation map there is — what outperforms depends less on any single number and more on which quadrant you\u2019re in.',
+ watch:'The dot approaching an axis: quadrant flips are where portfolios get repriced.',
+ render(el){if(!regime){el.innerHTML='<div class="empty">Waiting for data.</div>';return;}
+  const W=300,H=200,cx=W/2,cy=H/2;
+  const px=cx+clamp(regime.growth,-100,100)/100*(W/2-24), py=cy-clamp(regime.infl,-100,100)/100*(H/2-24);
+  const lab=(x,y,t,hot)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="9" font-family="IBM Plex Mono,monospace" fill="${hot?'var(--amber)':'var(--faint)'}" letter-spacing="1">${t}</text>`;
+  el.innerHTML=`<div class="regime-name">${REGIMES[regime.key].name}</div>
+   <p class="interp" style="margin-top:0">${REGIMES[regime.key].desc}</p>
+   <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin-top:10px">
+    <rect x="1" y="1" width="${W-2}" height="${H-2}" fill="none" stroke="var(--hairline)"/>
+    <line x1="${cx}" y1="4" x2="${cx}" y2="${H-4}" stroke="var(--hairline)"/><line x1="4" y1="${cy}" x2="${W-4}" y2="${cy}" stroke="var(--hairline)"/>
+    ${lab(cx/2,16,'STAGFLATION',regime.key==='stagflation')}${lab(cx*1.5,16,'REFLATION',regime.key==='reflation')}
+    ${lab(cx/2,H-8,'SLOWDOWN',regime.key==='slowdown')}${lab(cx*1.5,H-8,'GOLDILOCKS',regime.key==='goldilocks')}
+    <text x="${W-6}" y="${cy-5}" text-anchor="end" font-size="8.5" fill="var(--faint)" font-family="IBM Plex Mono,monospace">GROWTH →</text>
+    <text x="${cx+5}" y="12" font-size="8.5" fill="var(--faint)" font-family="IBM Plex Mono,monospace">INFLATION ↑</text>
+    <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="7" fill="var(--amber)" opacity=".25"/><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="var(--amber)"/>
+   </svg>
+   <p class="quad-note">growth ${sgn(regime.growth,0)} (unemployment trend + claims${state.GDPNOW?' + GDPNow '+state.GDPNOW.latest.value.toFixed(1)+'%':''}) · inflation ${sgn(regime.infl,0)} (CPI level + 6mo direction)</p>`;}},
+
+{id:'snapshot',title:'MACRO SNAPSHOT',tag:'REGIME',
+ why:'One glance at every key level. If a friend asks "what\u2019s going on in macro," this panel is the answer.',
+ watch:'Whichever number looks out of place next to the others — divergence is information.',
+ render(el){if(!scores){el.innerHTML='<div class="empty">Waiting for data.</div>';return;}
+  const g=id=>state[id]?state[id].latest.value:null;
+  const wal13=state.WALCL?(state.WALCL.latest.value/valueDaysAgo(state.WALCL.obs,91).value-1)*100:null;
+  const rows=[
+   ['Regime',regime?REGIMES[regime.key].name:'—'],
+   ['Policy / Liq / Risk',`${scores.policy.toFixed(0)} / ${scores.liq.toFixed(0)} / ${scores.risk.toFixed(0)}`],
+   ['Fed Funds · 10Y',g('DFF')!==null&&g('DGS10')!==null?`${g('DFF').toFixed(2)}% · ${g('DGS10').toFixed(2)}%`:'—'],
+   ['2s10s curve',g('T10Y2Y')!==null?`${sgn(g('T10Y2Y'),2)}%`:'—'],
+   ['CPI YoY · 10Y BE',g('CPIAUCSL')!==null&&g('T10YIE')!==null?`${g('CPIAUCSL').toFixed(1)}% · ${g('T10YIE').toFixed(2)}%`:'—'],
+   ['Core PCE YoY',g('PCEPILFE')!==null?`${g('PCEPILFE').toFixed(1)}%`:'—'],
+   ['GDPNow · Sahm',g('GDPNOW')!==null?`${g('GDPNOW').toFixed(1)}% · ${g('SAHMREALTIME')!==null?g('SAHMREALTIME').toFixed(2):'—'}`:'—'],
+   ['Net liquidity',(()=>{const n=netLiquidity();return n?`$${last(n).value.toFixed(2)}T`:'—';})()],
+   ['Hedging pressure',(()=>{const h=hedgePressure();return h?`${h.p}/100 ${h.label}`:'—';})()],
+   ['Real 10Y (TIPS)',g('DFII10')!==null?`${g('DFII10').toFixed(2)}%`:'—'],
+   ['Balance sheet 13wk',wal13!==null?`${sgn(wal13)}%`:'—'],
+   ['HY OAS · VIX',g('BAMLH0A0HYM2')!==null&&g('VIXCLS')!==null?`${g('BAMLH0A0HYM2').toFixed(2)}% · ${g('VIXCLS').toFixed(1)}`:'—'],
+   ['Unemploy · Claims',g('UNRATE')!==null&&g('ICSA')!==null?`${g('UNRATE').toFixed(1)}% · ${g('ICSA').toFixed(0)}K`:'—'],
+   ['WTI crude',g('DCOILWTICO')!==null?`$${g('DCOILWTICO').toFixed(0)}`:'—'],
+  ];
+  el.innerHTML=rows.map(([k,v])=>`<div class="snap-row"><span class="sk">${k}</span><span class="sv">${v}</span></div>`).join('');}},
+
+{id:'hedging',title:'HEDGING PRESSURE',tag:'RISK',
+ why:'This valve measures how hard investors are leaning on protection: the VIX term structure (paying up for insurance NOW vs later), VVIX (crash-hedge demand), and SKEW (tail-risk put pricing). Heavy hedging cushions selloffs; zero hedging means air pockets.',
+ watch:'Backwardation (short-dated vol above long-dated) — the single clearest sign that hedging turned into forced de-risking.',
+ render(el){
+  if(volState===null){el.innerHTML='<div class="empty">Loading volatility complex…</div>';return;}
+  const h=hedgePressure();
+  if(!h){el.innerHTML=`<div class="empty">Volatility data unavailable (${volState.error||'no data'}) — retries on refresh.</div>`;return;}
+  const v=volState;
+  // pressure valve (semicircular gauge)
+  const cx=130,cy=118,r=92;
+  const pol=(a)=>[cx+r*Math.cos(a),cy-r*Math.sin(a)];
+  const arc=(p0,p1,color)=>{const a0=Math.PI*(1-p0/100),a1=Math.PI*(1-p1/100);
+   const [x0,y0]=pol(a0),[x1,y1]=pol(a1);
+   return `<path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="butt" opacity=".85"/>`;};
+  const na=Math.PI*(1-h.p/100);
+  const [nx,ny]=[cx+(r-22)*Math.cos(na),cy-(r-22)*Math.sin(na)];
+  const gauge=`<svg viewBox="0 0 260 132" style="width:100%;max-width:340px;height:auto;display:block;margin:4px auto">
+   ${arc(0,25,'var(--up)')}${arc(25,50,'color-mix(in srgb, var(--up) 45%, var(--amber))')}${arc(50,75,'var(--amber)')}${arc(75,100,'var(--down)')}
+   <line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="var(--text)" stroke-width="3" stroke-linecap="round"/>
+   <circle cx="${cx}" cy="${cy}" r="5" fill="var(--text)"/>
+   <text x="${cx}" y="${cy-34}" text-anchor="middle" font-size="26" font-weight="600" fill="var(--text)" font-family="IBM Plex Mono,monospace">${h.p}</text>
+   <text x="18" y="${cy+12}" font-size="8.5" fill="var(--faint)" font-family="IBM Plex Mono,monospace">LOW</text>
+   <text x="242" y="${cy+12}" text-anchor="end" font-size="8.5" fill="var(--faint)" font-family="IBM Plex Mono,monospace">EXTREME</text>
+  </svg>`;
+  // term structure
+  const pts=[['9D',v.vix9d],['1M',v.vix],['3M',v.vix3m],['6M',v.vix6m]].filter(x=>x[1]!==undefined);
+  let term='';
+  if(pts.length>=2){
+   const W=680,H=140,L=44,R=14,T=14,B=24;
+   const ys=pts.map(p=>p[1]);let y0=Math.min(...ys),y1=Math.max(...ys);const pad=(y1-y0)*.15||.5;y0-=pad;y1+=pad;
+   const X=i=>L+i/(pts.length-1)*(W-L-R),Y=val=>T+(1-(val-y0)/(y1-y0))*(H-T-B);
+   let g='';
+   pts.forEach((p,i)=>{g+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="9.5" fill="var(--faint)" font-family="IBM Plex Mono,monospace">${p[0]}</text>`;
+    g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3" fill="var(--amber)"/>`;
+    g+=`<text x="${X(i)}" y="${(Y(p[1])-8).toFixed(1)}" text-anchor="middle" font-size="9" fill="var(--muted)" font-family="IBM Plex Mono,monospace">${p[1].toFixed(1)}</text>`;});
+   g+=`<polyline points="${pts.map((p,i)=>`${X(i).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--amber)" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`;
+   term=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin-top:4px">${g}</svg>`;
+  }
+  const chip=h.contango===null?'':`<span class="chip ${h.contango?'up':'down'}">${h.contango?'CONTANGO':'BACKWARDATION'}</span>`;
+  el.innerHTML=`<div class="meta">Pressure <b>${h.p}/100</b> <span class="chip" style="color:${h.p>=75?'var(--down)':h.p>=50?'var(--amber)':'var(--up)'}">${h.label}</span> ${chip}<br>
+   VIX ${v.vix!==undefined?v.vix.toFixed(1):'—'}${(()=>{if(!v.hist||!v.hist.vix||v.hist.vix.length<20||v.vix===undefined)return'';const vals=v.hist.vix.map(x=>x.c);const p=Math.round(vals.filter(x=>x<=v.vix).length/vals.length*100);return ' <span style=' + String.fromCharCode(34) + 'color:var(--faint)' + String.fromCharCode(34) + '>('+p+'th %ile, 3mo)</span>';})()}${v.vvix!==undefined?` · VVIX ${v.vvix.toFixed(0)}`:''}${v.skew!==undefined?` · SKEW ${v.skew.toFixed(0)}`:''}</div>
+   ${gauge}${term}
+   <p class="interp">${h.p>=75?'Extreme — protection is being bought with both hands. Historically this is closer to capitulation than to the start of trouble, but forced de-risking can overshoot.':h.p>=50?'Elevated — investors are paying up for insurance. Selloffs from here meet hedged (cushioned) portfolios.':h.p>=25?'Normal — a healthy amount of hedging in the system; neither complacency nor panic.':'Low — almost nobody is paying for protection. Calm markets, but the unhedged tape is where air pockets happen.'}</p>`;}},
+
+{id:'volflow',title:'VOL & HEDGING FLOW',tag:'RISK',
+ why:'This tracks the direction of hedging money: the 3M\u2212spot VIX spread (the term structure collapsing toward backwardation = protection being bought now), the volatility risk premium (implied vs realized \u2014 what insurers charge over actual weather), and VVIX/VIX (crash-hedge intensity).',
+ watch:'The spread line crossing below zero \u2014 term-structure inversion \u2014 and a negative vol risk premium: realized chaos exceeding what options priced.',
+ render(el){
+  if(volState===null){el.innerHTML='<div class="empty">Loading volatility complex\u2026</div>';return;}
+  const h=volState&&volState.hist;
+  if(volState.error||!h||!h.vix){el.innerHTML=`<div class="empty">Volatility data unavailable (${volState.error||'no data'}).</div>`;return;}
+  let spread=[];
+  if(h.vix3m){const m=new Map(h.vix3m.map(x=>[x.d,x.c]));
+   spread=h.vix.filter(x=>m.has(x.d)).map(x=>({date:x.d,value:m.get(x.d)-x.c}));}
+  let rv=null;
+  const spy=(sectorState||[]).find(x=>x.ticker==='SPY');
+  if(spy&&spy.closes&&spy.closes.length>22){const c=spy.closes.slice(-22).map(x=>x.c);
+   const rets=[];for(let i=1;i<c.length;i++)rets.push(Math.log(c[i]/c[i-1]));
+   const mu=rets.reduce((a,b)=>a+b,0)/rets.length;
+   rv=Math.sqrt(rets.reduce((a,r)=>a+(r-mu)**2,0)/(rets.length-1))*Math.sqrt(252)*100;}
+  const vrp=(rv!==null&&volState.vix!==undefined)?volState.vix-rv:null;
+  const ratio=(volState.vvix!==undefined&&volState.vix)?volState.vvix/volState.vix:null;
+  const sp=spread.length?last(spread).value:null;
+  el.innerHTML=`<div class="meta">3M\u2212spot spread <b class="${sp!==null&&sp<0?'down':'up'}">${sp!==null?sgn(sp,1):'\u2014'}</b>
+   ${vrp!==null?` \u00b7 Vol risk premium <b class="${vrp<0?'down':'up'}">${sgn(vrp,1)}</b> <span style="color:var(--faint)">(VIX ${volState.vix.toFixed(1)} vs realized ${rv.toFixed(1)})</span>`:''}
+   ${ratio!==null?` \u00b7 VVIX/VIX <b>${ratio.toFixed(1)}</b>`:''}</div>`+
+   (spread.length?legendHtml([['var(--amber)','3M \u2212 spot VIX spread'],['var(--faint)','zero = inversion line']])+
+    lineChart([{obs:spread.map(o=>({date:o.date,value:0})),color:'var(--faint)',dashed:true,width:1},
+     {obs:spread,color:'var(--amber)',width:1.8,label:'3M\u2212spot'}],v=>sgn(v,1),180):'')+
+   `<p class="interp">${sp!==null&&sp<0?'The term structure is inverted \u2014 investors are paying more for protection today than for protection months out. That is active, urgent hedging flow.':vrp!==null&&vrp<0?'Realized volatility is running above implied \u2014 the market is producing more chaos than options priced. Hedges are underwater; expect them to be chased.':vrp!==null&&vrp>8?'A rich volatility premium \u2014 sellers of insurance are being paid handsomely, which usually accompanies a calm, grinding tape.':'Hedging flow is orderly: normal premium, upward-sloping term structure \u2014 insurance is being sold, not chased.'}</p>`;}},
+
+{id:'volsurface',title:'VOL SURFACE 3D',tag:'RISK',
+ why:'The vol surface is where hedging flow becomes visible in shape: the front edge spiking above the back edge is fear arriving; the whole sheet sinking is insurance being sold. Desks watch this the way sailors watch the sky.',
+ watch:'The front (short-tenor) edge lifting first \u2014 near-dated panic always shows up there before it reaches the 6-month tenor.',
+ async render(el){
+  if(volState===null){el.innerHTML='<div class="empty">Loading volatility complex\u2026</div>';return;}
+  const h=volState&&volState.hist;
+  const tenors=[['9D','vix9d'],['1M','vix'],['3M','vix3m'],['6M','vix6m']].filter(t=>h&&h[t[1]]&&h[t[1]].length>10);
+  if(volState.error||tenors.length<3){el.innerHTML=`<div class="empty">Needs at least 3 tenors of vol history (${volState.error||'insufficient data'}).</div>`;return;}
+  const maps=tenors.map(t=>new Map(h[t[1]].map(x=>[x.d,x.c])));
+  const dates=h.vix.map(x=>x.d).slice(-60);
+  const grid=[];const lastKnown=tenors.map((t,i)=>h[t[1]][0].c);
+  for(const d of dates){grid.push(tenors.map((t,i)=>{const v=maps[i].get(d);if(v!==undefined)lastKnown[i]=v;return lastKnown[i];}));}
+  return makeSurface(el,grid,`drag to rotate \u00b7 left\u2192right: last 3 months \u00b7 front\u2192back: ${tenors.map(t=>t[0]).join('\u2192')} tenor \u00b7 height/color: implied vol ({range})`);}},
+
+{id:'fedpath',title:'FED FUNDS PATH',tag:'RATES',
+ why:'The policy rate is gravity for every other asset: it is the risk-free alternative all returns compete with. Where EFFR sits in the band — and where SOFR drifts — prices everything from mortgages to equity multiples.',
+ watch:'SOFR pushing toward the top of the band = funding stress; the band itself moving = the Fed acting.',
+ render(el){const need=['DFF','SOFR','IORB','DFEDTARU','DFEDTARL'];
+  if(!need.every(k=>state[k])){el.innerHTML='<div class="empty">Rate series unavailable.</div>';return;}
+  const cut=new Date();cut.setFullYear(cut.getFullYear()-1);
+  const win=id=>state[id].obs.filter(o=>new Date(o.date)>=cut);
+  const chg=state.DFEDTARU.latest.value-valueDaysAgo(state.DFEDTARU.obs,180).value;
+  const st=chg>0.01?['HIKING','var(--down)']:chg<-0.01?['CUTTING','var(--up)']:['ON HOLD','var(--amber)'];
+  el.innerHTML=`<div class="meta">EFFR <b>${state.DFF.latest.value.toFixed(2)}%</b> · SOFR <b>${state.SOFR.latest.value.toFixed(2)}%</b> · IORB ${state.IORB.latest.value.toFixed(2)}%
+   <span class="chip" style="color:${st[1]}">${st[0]}</span><br>target band ${state.DFEDTARL.latest.value.toFixed(2)}–${state.DFEDTARU.latest.value.toFixed(2)}%</div>`+
+   legendHtml([['var(--amber)','EFFR'],['var(--blue)','SOFR'],['var(--up)','IORB'],['var(--faint)','Band']])+
+   lineChart([
+    {obs:win('DFEDTARU'),color:'var(--faint)',dashed:true,width:1.1},
+    {obs:win('DFEDTARL'),color:'var(--faint)',dashed:true,width:1.1},
+    {obs:win('SOFR'),color:'var(--blue)',label:'SOFR'},
+    {obs:win('IORB'),color:'var(--up)',label:'IORB'},
+    {obs:win('DFF'),color:'var(--amber)',width:2,label:'EFFR'}],v=>v.toFixed(2)+'%');}},
+
+{id:'curve',title:'US TREASURY YIELD CURVE',tag:'RATES',
+ why:'The curve is the market\u2019s forecast of the whole rate path. Its slope prices recession odds; its level prices the cost of time. Long-duration assets (growth stocks, real estate, long bonds) live and die by the long end.',
+ watch:'Steepening after inversion — historically that\u2019s when the recession clock actually starts, not the inversion itself.',
+ render(el){const ids=['DGS3MO','DGS1','DGS2','DGS5','DGS10','DGS30'],labels=['3M','1Y','2Y','5Y','10Y','30Y'];
+  if(!ids.every(k=>state[k])){el.innerHTML='<div class="empty">Curve series unavailable.</div>';return;}
+  const snap=days=>ids.map(id=>days===0?state[id].latest.value:valueDaysAgo(state[id].obs,days).value);
+  const rows=[[snap(0),'var(--amber)',2,'Today'],[snap(30),'var(--muted)',1.3,'1M ago'],[snap(91),'var(--faint)',1.3,'3M ago']];
+  const W=680,H=220,L=48,R=14,T=12,B=26;
+  const all=rows.flatMap(r=>r[0]);let y0=Math.min(...all),y1=Math.max(...all);const pad=(y1-y0)*.1||.2;y0-=pad;y1+=pad;
+  const X=i=>L+i/(ids.length-1)*(W-L-R),Y=v=>T+(1-(v-y0)/(y1-y0))*(H-T-B);
+  let g='';
+  for(let i=0;i<=4;i++){const v=y0+(y1-y0)*i/4;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--hairline)"/><text x="${L-7}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--faint)" font-family="IBM Plex Mono,monospace">${v.toFixed(2)}%</text>`;}
+  labels.forEach((l,i)=>g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="9.5" fill="var(--faint)" font-family="IBM Plex Mono,monospace">${l}</text>`);
+  for(const[vals,color,width] of rows){
+    g+=`<polyline points="${vals.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="${width}" vector-effect="non-scaling-stroke"/>`;
+    if(color==='var(--amber)')vals.forEach((v,i)=>g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.6" fill="${color}"/>`);}
+  const s2_10=state.DGS10.latest.value-state.DGS2.latest.value;
+  el.innerHTML=`<div class="meta">10Y <b>${state.DGS10.latest.value.toFixed(2)}%</b> · 2s10s <b class="${s2_10>=0?'up':'down'}">${sgn(s2_10,2)}%</b> · 3M ${state.DGS3MO.latest.value.toFixed(2)}% · 30Y ${state.DGS30.latest.value.toFixed(2)}%</div>`+
+   legendHtml([['var(--amber)','Today'],['var(--muted)','1M ago'],['var(--faint)','3M ago']])+
+   `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g}</svg>
+   <p class="interp">${s2_10<0?'Inverted: short rates above long — the market pricing that today\u2019s policy is too tight to last.':s2_10<0.5?'Positive but flat — normalizing, without a strong growth vote yet.':'Comfortably upward-sloping — the classic healthy-economy shape.'}</p>`;}},
+
+{id:'surface3d',title:'YIELD SURFACE 3D',tag:'RATES',
+ why:'Two dimensions hide the story: the surface shows the whole curve moving through the last year at once \u2014 inversions look like a tilted sheet, easing cycles like a wave rolling from the short end.',
+ watch:'The front edge (short rates) dropping below the back edge \u2014 that\u2019s the un-inversion in 3D.',
+ async render(el){const ids=['DGS3MO','DGS1','DGS2','DGS5','DGS10','DGS30'];
+  if(!ids.every(k=>state[k])){el.innerHTML='<div class="empty">Curve series unavailable.</div>';return;}
+  const weeks=52,now=Date.now(),grid=[];
+  for(let w=weeks-1;w>=0;w--){const t=new Date(now-w*7*864e5);
+   grid.push(ids.map(id=>{const obs=state[id].obs;let v=obs[0].value;
+    for(let i=obs.length-1;i>=0;i--){if(new Date(obs[i].date)<=t){v=obs[i].value;break;}}return v;}));}
+  return makeSurface(el,grid,'drag to rotate \u00b7 left\u2192right: last 12 months \u00b7 front\u2192back: 3M\u219230Y maturity \u00b7 height/color: yield ({range}%)');}},
+
+{id:'inflation',title:'INFLATION',tag:'PRICES',
+ why:'Inflation is the variable the Fed answers to. Above target, every strong data print is bad for assets (more hikes); at target, good news is good news again. Breakevens show whether markets believe the Fed will win.',
+ watch:'CPI\u2019s direction vs breakevens: falling CPI with anchored breakevens is the all-clear; rising breakevens are the alarm.',
+ render(el){if(!state.CPIAUCSL||!state.T10YIE){el.innerHTML='<div class="empty">Unavailable.</div>';return;}
+  const cpi=state.CPIAUCSL.latest.value,be=state.T10YIE.latest.value;
+  const pce=state.PCEPILFE?state.PCEPILFE.latest.value:null;
+  const defs=[
+    {obs:state.CPIAUCSL.obs.map(o=>({date:o.date,value:2})),color:'var(--faint)',dashed:true,width:1},
+    {obs:state.T10YIE.obs,color:'var(--blue)',label:'10Y BE'}];
+  if(state.PCEPILFE)defs.push({obs:state.PCEPILFE.obs,color:'var(--amber)',width:1.8,label:'Core PCE'});
+  defs.push({obs:state.CPIAUCSL.obs,color:'var(--down)',width:1.8,label:'CPI YoY'});
+  el.innerHTML=`<div class="meta">CPI YoY <b>${cpi.toFixed(1)}%</b>${pce!==null?` · Core PCE <b>${pce.toFixed(1)}%</b> <span class="chip ${pce>2.4?'down':'up'}">${sgn(pce-2,1)}pp vs target</span>`:''} · 10Y BE <b>${be.toFixed(2)}%</b></div>`+
+   legendHtml([['var(--down)','CPI YoY'],['var(--amber)','Core PCE YoY (Fed target measure)'],['var(--blue)','10Y breakeven'],['var(--faint)','2% target']])+
+   lineChart(defs,v=>v.toFixed(1)+'%')+
+   `<p class="interp">${(pce??cpi)>3?'Well above target — keeps the Fed hawkish and every inflation print a live market event.':(pce??cpi)>2.4?'The "last mile" zone — close enough to argue about, far enough to keep cuts hostage.':'At or near target — the Fed has room to respond to growth instead of prices.'}</p>`;}},
+
+{id:'labor',title:'LABOR MARKET',tag:'GROWTH',
+ why:'Jobs are the economy\u2019s core engine: payrolls fund spending, spending funds earnings. The Fed\u2019s dual mandate means labor weakness is what ultimately forces cuts — good for bonds first, stocks only if it stays mild.',
+ watch:'The unemployment trend, not the level — the Sahm rule value crossing 0.50 has called every recession since 1970 with no false positives in real time.',
+ render(el){if(!state.UNRATE||!state.ICSA){el.innerHTML='<div class="empty">Unavailable.</div>';return;}
+  const u=state.UNRATE.latest.value,c=state.ICSA.latest.value;
+  const uChg=u-valueDaysAgo(state.UNRATE.obs,182).value;
+  const pay=state.PAYEMS&&state.PAYEMS.obs.length>1?state.PAYEMS.latest.value-state.PAYEMS.obs[state.PAYEMS.obs.length-2].value:null;
+  const jolts=state.JTSJOL?state.JTSJOL.latest.value:null;
+  const sahm=state.SAHMREALTIME?state.SAHMREALTIME.latest.value:null;
+  el.innerHTML=`<div class="meta">Unemployment <b>${u.toFixed(1)}%</b> <span class="chip ${uChg>0.1?'down':'up'}">${sgn(uChg,1)}pp/6mo</span> · Claims <b>${c.toFixed(0)}K</b><br>${pay!==null?`NFP \u0394 <b class="${pay>=0?'up':'down'}">${sgn(pay,0)}K</b> · `:''}${jolts!==null?`Openings <b>${jolts.toFixed(2)}M</b> · `:''}${sahm!==null?`Sahm <b class="${sahm>=0.5?'down':'up'}">${sahm.toFixed(2)}</b><span style="color:var(--faint)">/0.50 trigger</span>`:''}</div>`+
+   legendHtml([['var(--amber)','Unemployment rate'],['var(--blue)','Initial claims (K, right-scaled)']])+
+   lineChart([
+    {obs:state.ICSA.obs.map(o=>({date:o.date,value:o.value/60})),color:'var(--blue)',width:1.1,label:'Claims\u00f760'},
+    {obs:state.UNRATE.obs,color:'var(--amber)',width:2,label:'Unemployment %'}],v=>v.toFixed(1))+
+   `<p class="interp">${uChg>0.3?'Unemployment is trending up — the slow-then-sudden variable. This is what turns Fed patience into Fed panic.':c<220?'Claims very low, unemployment steady — the labor market is still the economy\u2019s shock absorber.':'Gradual loosening — the soft-landing path, as long as it stays gradual.'}</p>`;}},
+
+{id:'credit',title:'CREDIT SPREADS (HY OAS)',tag:'CREDIT',
+ why:'Credit is the smart-money smoke detector: bondholders only get their coupon back, so they price default risk ruthlessly. Spreads usually widen before equities crack — and tight spreads fund buybacks and deals.',
+ watch:'A fast +100bp widening — speed matters more than level; slow drifts are noise, spikes are signal.',
+ render(el){if(!state.BAMLH0A0HYM2){el.innerHTML='<div class="empty">Unavailable.</div>';return;}
+  const hy=state.BAMLH0A0HYM2.latest.value;
+  const chg=hy-valueDaysAgo(state.BAMLH0A0HYM2.obs,91).value;
+  el.innerHTML=`<div class="meta">HY OAS <b>${hy.toFixed(2)}%</b> <span class="chip ${chg>0?'down':'up'}">${sgn(chg,2)}pp/3mo</span></div>`+
+   lineChart([{obs:state.BAMLH0A0HYM2.obs,color:hy>5?'var(--down)':'var(--up)',width:1.8,label:'HY OAS'}],v=>v.toFixed(1)+'%')+
+   `<p class="interp">${hy>5?'Wide — credit smells stress; historically equities follow within months if this persists.':hy<3.5?'Tight — calm bordering on complacent; little cushion priced in for anything going wrong.':'Normal range — credit is calm but attentive.'}</p>`;}},
+
+{id:'liquidity',title:'NET LIQUIDITY (H.4.1)',tag:'LIQUIDITY',
+ why:'Net liquidity = Fed balance sheet \u2212 reverse repo \u2212 Treasury\u2019s account. It\u2019s the money actually available to markets: the Fed can drain while the TGA releases, and the net is what correlates with asset prices \u2014 not any single piece.',
+ watch:'TGA rebuilds after debt-ceiling deals and RRP hitting empty \u2014 both quietly flip the net number without the balance sheet moving.',
+ render(el){const net=netLiquidity();
+  if(!net){el.innerHTML='<div class="empty">Needs balance sheet, RRP, and TGA data.</div>';return;}
+  const n=last(net).value, n13=valueDaysAgo(net,91).value, chg=(n/n13-1)*100;
+  const w=state.WALCL.latest.value, r=state.RRPONTSYD.latest.value, t=state.WTREGEN.latest.value;
+  el.innerHTML=`<div class="meta">Net liquidity <b>$${n.toFixed(2)}T</b> <span class="chip ${chg<0?'down':'up'}">${sgn(chg,1)}%/13wk</span><br>
+   BS $${w.toFixed(2)}T \u2212 RRP $${r.toFixed(0)}B \u2212 TGA $${t.toFixed(0)}B</div>`+
+   legendHtml([['var(--amber)','Net liquidity ($T)'],['var(--faint)','Balance sheet ($T)']])+
+   lineChart([{obs:state.WALCL.obs,color:'var(--faint)',dashed:true,width:1.1},{obs:net,color:'var(--amber)',width:1.9,label:'Net liq'}],v=>'$'+v.toFixed(1)+'T')+
+   `<p class="interp">${chg<-1?'Net liquidity is draining \u2014 the strongest single headwind this page tracks. Rallies against this tide tend to be lent, not given.':chg>1?'Net liquidity is rising \u2014 even with QT, the TGA/RRP plumbing is adding money to markets. A tailwind most people miss.':'Net liquidity is flat \u2014 the plumbing is neutral; fundamentals set the tone.'}</p>`;}},
+
+{id:'vix',title:'VOLATILITY (VIX)',tag:'RISK',
+ why:'The VIX is the price of insurance on the S&P. It moves inverse to complacency: low VIX enables leverage and systematic buying; spikes force mechanical selling regardless of fundamentals.',
+ watch:'VIX above ~28 with the term structure inverting — that\u2019s forced-deleveraging territory, historically closer to bottoms than tops.',
+ render(el){if(!state.VIXCLS){el.innerHTML='<div class="empty">Unavailable.</div>';return;}
+  const v=state.VIXCLS.latest.value;
+  el.innerHTML=`<div class="meta">VIX <b>${v.toFixed(1)}</b> <span class="chip">${v>25?'FEAR':v<15?'CALM':'NORMAL'}</span></div>`+
+   lineChart([{obs:state.VIXCLS.obs,color:v>25?'var(--down)':'var(--up)',width:1.4,label:'VIX'}],x=>x.toFixed(0))+
+   `<p class="interp">${v>25?'Elevated fear — protection is expensive; markets are hedged and jumpy.':v<15?'A calm, complacent tape — risk-taking is easy money until it suddenly isn\u2019t.':'Normal volatility — neither fear nor greed dominates.'}</p>`;}},
+
+{id:'oil',title:'WTI CRUDE OIL',tag:'ENERGY',
+ why:'Oil is both an inflation input and a growth thermometer: a supply-driven spike is a tax on consumers that hardens the Fed; a demand-driven collapse is a recession vote. Same chart, opposite meanings.',
+ watch:'Whether oil and yields move together (growth story) or apart (supply shock) — the pairing tells you which regime the move belongs to.',
+ render(el){if(!state.DCOILWTICO){el.innerHTML='<div class="empty">Unavailable.</div>';return;}
+  const o=state.DCOILWTICO.latest.value;
+  const pct=(o/valueDaysAgo(state.DCOILWTICO.obs,91).value-1)*100;
+  el.innerHTML=`<div class="meta">WTI <b>$${o.toFixed(0)}</b> <span class="chip ${pct<0?'down':'up'}">${sgn(pct,0)}%/3mo</span></div>`+
+   lineChart([{obs:state.DCOILWTICO.obs,color:'var(--amber)',width:1.5,label:'WTI'}],v=>'$'+v.toFixed(0))+
+   `<p class="interp">${pct>15?'Spiking — an inflation shock in the pipeline; watch breakevens follow.':pct<-15?'Sliding hard — disinflationary, but this fast usually means demand worry.':'Rangebound — energy is quiet on both the inflation and growth fronts.'}</p>`;}},
+
+{id:'heatmap',title:'SECTOR HEATMAP',tag:'EQUITY',
+ why:'Sector internals reveal what the index hides: who is leading tells you what story the market is actually trading — rate cuts, growth scare, AI capex, oil shock — before headlines catch up.',
+ watch:'Defensives (staples, utilities, health care) leading while the index holds up — quiet risk-off under the surface.',
+ render(el){if(!sectorState){el.innerHTML='<div class="empty">Loading sector data…</div>';return;}
+  if(!sectorState.length){el.innerHTML='<div class="empty">Sector data unavailable from Yahoo and Stooq right now — it retries on refresh.</div>';return;}
+  const tile=s=>{const a=Math.min(Math.abs(s.d1)/1.5,1)*.32;
+   const bg=s.d1>=0?`rgba(87,201,148,${a})`:`rgba(224,106,95,${a})`;
+   const col=v=>v>=0?'var(--up)':'var(--down)';
+   return `<div class="tile" style="background:${bg}"><div class="t-name">${s.name}</div><div class="t-tkr">${s.ticker}</div>
+    <div class="t-ret"><span style="color:${col(s.d1)}">1D ${sgn(s.d1,1)}%</span><span style="color:${col(s.m1)}">1M ${sgn(s.m1,1)}%</span></div></div>`;};
+  const ex=sectorState.filter(s=>s.ticker!=='SPY');
+  const breadth=ex.filter(s=>s.m1>0).length;
+  const avg=ids=>{const g=ex.filter(s=>ids.includes(s.ticker));return g.reduce((n,s)=>n+s.m1,0)/(g.length||1);};
+  const lead=[...ex].sort((a,b)=>b.m1-a.m1)[0];
+  el.innerHTML=`<div class="heat">${sectorState.map(tile).join('')}</div>
+   <p class="interp">${breadth}/${ex.length} sectors higher over 1 month, led by ${lead.name}. ${avg(['XLP','XLU','XLV'])>avg(['XLK','XLY','XLI','XLF'])?'Defensives are outpacing cyclicals — a cautious internal tone.':'Cyclicals are leading — internals lean risk-on.'}</p>`;}},
+
+{id:'sensitivity',title:'RATES SECTOR SENSITIVITY',tag:'EQUITY',
+ why:'This is the transmission map from bonds to stocks: it shows, from actual co-movement, how much each sector moves when the 10-year moves. When you have a rates view, this converts it into an equity view.',
+ watch:'Sensitivities flipping sign — when "rates up" stops hurting tech, the market\u2019s macro story has changed.',
+ render(el){if(!sectorState){el.innerHTML='<div class="empty">Loading sector data…</div>';return;}
+  if(!sectorState.length||!sectorState[0].closes||!state.DGS10){el.innerHTML='<div class="empty">Needs sector + 10Y data.</div>';return;}
+  const yObs=state.DGS10.obs.slice(-90),dy=new Map();
+  for(let i=1;i<yObs.length;i++)dy.set(yObs[i].date,yObs[i].value-yObs[i-1].value);
+  const rows=[];
+  for(const s of sectorState){if(!s.closes||s.closes.length<30||s.ticker==='SPY')continue;
+   const pairs=[];
+   for(let i=1;i<s.closes.length;i++){const ch=dy.get(s.closes[i].d);
+    if(ch!==undefined)pairs.push([(s.closes[i].c/s.closes[i-1].c-1)*100,ch]);}
+   if(pairs.length<20)continue;
+   const mr=pairs.reduce((n,p)=>n+p[0],0)/pairs.length,my=pairs.reduce((n,p)=>n+p[1],0)/pairs.length;
+   let cov=0,vy=0;for(const[r,y]of pairs){cov+=(r-mr)*(y-my);vy+=(y-my)**2;}
+   if(vy)rows.push({name:s.name,v:(cov/vy)*.10});}
+  if(!rows.length){el.innerHTML='<div class="empty">Not enough overlapping data yet.</div>';return;}
+  rows.sort((a,b)=>a.v-b.v);
+  const mx=Math.max(...rows.map(r=>Math.abs(r.v)),.1);
+  el.innerHTML=rows.map(r=>{const w=Math.abs(r.v)/mx*50,pos=r.v>=0;
+   return `<div class="sens-row"><span class="sens-name">${r.name}</span>
+    <div class="sens-bar-wrap"><div class="sens-bar" style="${pos?'left:50%':'right:50%'};width:${w.toFixed(1)}%;background:${pos?'var(--up)':'var(--down)'}"></div></div>
+    <span class="sens-val ${pos?'up':'down'}">${sgn(r.v,2)}%</span></div>`;}).join('')+
+   `<p class="interp">Est. move per +10bp in the 10Y, from ~3 months of daily co-movement. ${rows[0].name} is most rate-sensitive; ${rows[rows.length-1].name} benefits most from rising yields.</p>`;}},
+];
+
+/* ================= board / picker / tabs / theme ================= */
+const DEFAULT_ON=WIDGETS.map(w=>w.id);
+function enabledIds(){try{const s=JSON.parse(localStorage.getItem('im-widgets'));if(Array.isArray(s))return s;}catch(e){}return DEFAULT_ON;}
+function setEnabled(ids){try{localStorage.setItem('im-widgets',JSON.stringify(ids));}catch(e){}}
+function buildPicker(){
+  const on=new Set(enabledIds());
+  $('picker-pop').innerHTML=WIDGETS.map(w=>`<label><input type="checkbox" data-w="${w.id}" ${on.has(w.id)?'checked':''}> ${w.title} <span class="w-tag" style="margin-left:auto">${w.tag}</span></label>`).join('');
+  $('picker-pop').querySelectorAll('input').forEach(cb=>cb.addEventListener('change',()=>{
+    const ids=[...$('picker-pop').querySelectorAll('input:checked')].map(c=>c.dataset.w);
+    setEnabled(ids);buildBoard();renderWidgets();}));
+}
+function buildBoard(){
+  const on=new Set(enabledIds());
+  $('board').innerHTML=WIDGETS.filter(w=>on.has(w.id)).map(w=>`
+   <div class="widget" id="wg-${w.id}">
+     <div class="w-head"><span class="w-dot"></span><span class="w-title">${w.title}</span><span class="w-tag">${w.tag}</span></div>
+     <div class="w-body" id="wb-${w.id}"><div class="empty">Loading…</div></div>
+     <div class="w-foot"><span class="k">WHY IT MOVES PRICE</span> ${w.why}<br><span class="k">WATCH</span> ${w.watch}</div>
+   </div>`).join('');
+  const n=WIDGETS.filter(w=>on.has(w.id)).length;
+  $('board').style.columnWidth=n<=2?'820px':n<=4?'640px':n<=8?'470px':'350px';
+}
+function renderWidgets(){
+  const on=new Set(enabledIds());
+  for(const w of WIDGETS){if(!on.has(w.id))continue;
+    const el=$('wb-'+w.id);if(!el)continue;
+    try{Promise.resolve(w.render(el)).catch(e=>{el.innerHTML=`<div class="empty">Widget error: ${e.message}</div>`;});}catch(e){el.innerHTML=`<div class="empty">Widget error: ${e.message}</div>`;}}
+}
+$('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('.tab');if(!b)return;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));
+  for(const t of['terminal','thesis','wires'])$('tab-'+t).classList.toggle('hidden',t!==b.dataset.tab);
+  try{localStorage.setItem('im-tab',b.dataset.tab);}catch(e2){}
+});
+try{const t=localStorage.getItem('im-tab');if(t&&$('tab-'+t)){document.querySelector(`.tab[data-tab="${t}"]`)?.click();}}catch(e){}
+const themeSel=$('theme');
+try{const s=localStorage.getItem('mt-theme')||'';document.documentElement.dataset.theme=s;themeSel.value=s;}catch(e){}
+themeSel.addEventListener('change',()=>{document.documentElement.dataset.theme=themeSel.value;
+  try{localStorage.setItem('mt-theme',themeSel.value);}catch(e){}renderWidgets();});
+
+/* ================= news / sectors ================= */
+const LEXICON=[
+ {tag:'HAWKISH',cls:'hawkish',re:/\b(rate hikes?|raises? rates?|hiked?|tightening|restrictive|higher for longer|inflation (?:accelerat|jump|rise|hot|sticky|surge)|price pressures?|hotter[- ]than[- ]expected)\b/i},
+ {tag:'DOVISH',cls:'dovish',re:/\b(rate cuts?|cuts? rates?|easing|stimulus|pause[ds]?|inflation (?:cool|slow|fall|ease|drop)|softer[- ]than[- ]expected|disinflation|dovish)\b/i},
+ {tag:'RISK-OFF',cls:'riskoff',re:/\b(recession|layoffs?|defaults?|sell[- ]?off|plunge[sd]?|tumble[sd]?|crash|crisis|fears?|slump|contraction|misses? (?:estimates|expectations|forecasts))\b/i},
+ {tag:'RISK-ON',cls:'riskon',re:/\b(rall(?:y|ies)|surge[sd]?|record high|all[- ]time high|soars?|beats? (?:estimates|expectations|forecasts)|strong (?:growth|hiring|jobs|earnings)|expansion|rebounds?)\b/i},
+ {tag:'JOBS',cls:'',re:/\b(payrolls?|jobs report|unemployment|jobless|hiring|labor market|employment situation)\b/i},
+ {tag:'INFLATION',cls:'',re:/\b(cpi|pce|ppi|inflation|consumer price|producer price)\b/i},
+ {tag:'FED',cls:'',re:/\b(fed|fomc|federal reserve|powell|central bank)\b/i},
+ {tag:'FISCAL',cls:'',re:/\b(tariffs?|budget|deficit|debt ceiling|shutdown|tax(?:es)?|appropriations?|spending bill|stimulus package|treasury)\b/i},
+];
+const tagHeadline=t=>LEXICON.filter(l=>l.re.test(t)).slice(0,3);
+function scoreHeadline(tags){let sc=0;
+ for(const t of tags){if(t.tag==='DOVISH')sc+=.3;if(t.tag==='HAWKISH')sc-=.3;if(t.tag==='RISK-ON')sc+=.4;if(t.tag==='RISK-OFF')sc-=.45;}
+ return clamp(sc,-1,1);}
+const wireFilter={'wire':'all','wire-dc':'all'};
+function wireItems(id){const it=newsState||[];return id==='wire'?it.filter(i=>i.channel!=='policy').slice(0,20):it.filter(i=>i.channel==='policy').slice(0,10);}
+function renderWire(id){
+  const items=wireItems(id);
+  if(!items.length){$(id).innerHTML='<div class="wire-empty">No headlines right now \u2014 retries on refresh.</div>';return;}
+  const f=wireFilter[id];
+  let list=items;
+  if(f==='neg')list=[...items].filter(i=>i.score<-0.05).sort((a,b)=>a.score-b.score);
+  if(f==='pos')list=[...items].filter(i=>i.score>0.05).sort((a,b)=>b.score-a.score);
+  if(f==='neu')list=items.filter(i=>Math.abs(i.score)<=0.05);
+  const rows=list.map((it,n)=>{const sc=it.score,w=Math.min(Math.abs(sc)*100,100);
+   const col=sc>0.05?'var(--up)':sc<-0.05?'var(--down)':'var(--faint)';
+   return `<div class="wire-item"><span class="wire-num">${n+1})</span>
+    <span class="wire-sent"><span class="sbar"><i style="width:${w.toFixed(0)}%;background:${col}"></i></span><span class="sval" style="color:${col}">${sc.toFixed(2)}</span></span>
+    <span class="wire-src">${it.source}</span>
+    <a class="wire-title" href="${it.link}" target="_blank" rel="noopener">${it.title}</a>
+    <span class="wire-time">${timeAgo(it.date)}</span></div>`;}).join('');
+  const bar=`<div class="wire-bar">${[['all','ALL NEWS'],['neg','MOST NEGATIVE'],['neu','NEUTRAL'],['pos','MOST POSITIVE']]
+   .map(([k,l])=>`<button class="wf ${f===k?'active':''}" data-wf="${k}" data-wire="${id}">${l}</button>`).join('')}
+   <span class="wire-count">${list.length} / ${items.length} headlines</span></div>`;
+  $(id).innerHTML=bar+(rows||'<div class="wire-empty">No headlines match this filter.</div>');
+}
+document.addEventListener('click',e=>{const b=e.target.closest?e.target.closest('.wf'):null;if(!b)return;
+  wireFilter[b.dataset.wire]=b.dataset.wf;renderWire(b.dataset.wire);});
+async function loadNews(){
+  try{const r=await fetch('/api/news');const j=await r.json();
+   if(!r.ok||!j.items||!j.items.length)throw new Error(j.error||'no headlines');
+   newsState=j.items.map(it=>{const tags=tagHeadline(it.title);return {...it,tags,score:scoreHeadline(tags)};});
+  }catch(e){newsState=[];}
+  renderWire('wire');renderWire('wire-dc');
+  buildThesis();
+}
+async function loadVol(){
+  try{const r=await fetch('/api/vol');const j=await r.json();
+   if(!r.ok)throw new Error(j.error||'vol unavailable');volState=j;}
+  catch(e){volState={error:e.message};}
+  renderWidgets();buildThesis();
+}
+async function loadSectors(){
+  try{const r=await fetch('/api/sectors');const j=await r.json();
+   if(!r.ok||!j.sectors||!j.sectors.length)throw new Error(j.error||'no sector data');
+   sectorState=j.sectors;
+  }catch(e){sectorState=[];}
+  renderWidgets();buildThesis();
+}
+
+/* ================= daily thesis ================= */
+function nextFirstFriday(){const d=new Date();d.setMonth(d.getMonth()+(d.getDate()>7?1:0),1);
+ while(d.getDay()!==5)d.setDate(d.getDate()+1);
+ if(d<new Date()){d.setMonth(d.getMonth()+1,1);while(d.getDay()!==5)d.setDate(d.getDate()+1);}
+ return d.toLocaleDateString('en-US',{month:'short',day:'numeric'});}
+function buildThesis(){
+  if(!scores)return;
+  const d=scores.detail;
+  const rg=regime?REGIMES[regime.key].name:'—';
+  const cnt=t=>newsState?newsState.reduce((n,i)=>n+(i.tags.some(x=>x.tag===t)?1:0),0):0;
+  const hawkN=cnt('HAWKISH'),doveN=cnt('DOVISH'),offN=cnt('RISK-OFF'),onN=cnt('RISK-ON');
+  const ex=(sectorState||[]).filter(s=>s.ticker!=='SPY');
+  const breadth=ex.length?ex.filter(s=>s.m1>0).length:null;
+  const hy=state.BAMLH0A0HYM2?state.BAMLH0A0HYM2.latest.value:null;
+
+  const setup=`Regime reads <b style="color:var(--amber)">${rg}</b>. Policy is ${word(scores.policy,'dovish','in wait-and-see mode','hawkish')} (CPI ${d.cpi.toFixed(1)}% vs the 2% target, breakevens ${d.bei.toFixed(2)}%), liquidity is ${word(scores.liq,'draining — the balance sheet is shrinking '+sgn(d.walclPct,1)+'% per quarter','roughly balanced','expanding')}, and risk appetite is ${word(scores.risk,'defensive (VIX '+d.vix.toFixed(1)+')','mixed','risk-on (VIX '+d.vix.toFixed(1)+')')}. The 2s10s curve sits at ${sgn(d.curve,2)}%${d.curve<0?' — still inverted, the market\u2019s standing recession protest':''}${hy!==null?`, and high-yield spreads at ${hy.toFixed(2)}% say credit is ${hy>5?'stressed':hy<3.5?'complacent':'calm'}`:''}.${(()=>{const h=hedgePressure();return h?` Hedging pressure reads ${h.p}/100 (${h.label.toLowerCase()}) \u2014 ${h.p>=75?'protection is being bought with both hands, which historically marks late-stage fear':h.p<=25?'almost no one is paying for protection, so any shock hits an unhedged tape':'options markets carry a normal amount of insurance'}.`:'';})()}`;
+
+  const tension=(()=>{
+    const parts=[];
+    if(scores.policy>20&&scores.liq<-20)parts.push('hawkish policy on top of draining liquidity is the classic headwind pairing — rallies need earnings to do all the work');
+    if(scores.policy<-20&&scores.risk<-20)parts.push('the Fed is easing while markets stay defensive — either the market is early or the Fed is late, and that gap is the trade');
+    if(d.curve<0&&scores.risk>20)parts.push('an inverted curve with risk-on equities — bond and stock markets are telling different stories, and historically bonds win the argument more often');
+    if(breadth!==null&&breadth<=4&&scores.risk>0)parts.push(`only ${breadth}/11 sectors are participating — narrow leadership makes the tape look stronger than it is`);
+    if(hawkN>doveN&&scores.policy<0)parts.push('headlines lean hawkish while the data leans dovish — expect chop until one narrative wins');
+    if(doveN>hawkN&&scores.policy>0)parts.push('headlines lean dovish while the data still reads hawkish — markets may be front-running cuts that aren\u2019t confirmed');
+    return parts.length?cap(parts.join('. Meanwhile, '))+'.':
+     'No major internal contradiction today — data, credit, and headlines are telling roughly the same story, which favors trend-following over contrarianism until something breaks the alignment.';})();
+
+  const change=`${scores.policy>0?'A soft CPI print or a clear labor-market crack would flip the policy gauge dovish and likely re-rate long-duration assets higher.':'A hot CPI print or re-accelerating wages would revive the hawkish case and hit long-duration assets first.'} ${scores.liq<0?'Any hint of QT ending (watch the H.4.1 and Fed speeches) turns the liquidity tide.':'A resumption of balance-sheet runoff would remove the liquidity tailwind.'} ${d.curve<0?'A rapid steepening from here has historically been the actual recession signal — watch the front end.':'A re-flattening of the curve would warn that the market doubts the growth story.'}`;
+
+  const wl=[`Jobs report — first Friday (~${nextFirstFriday()}): claims and unemployment drive the growth half of the regime.`,
+   'CPI — mid-month: the single print with the most regime-flipping power right now.',
+   'H.4.1 balance sheet — every Thursday: the liquidity tide, one week at a time.',
+   'FOMC communication: the band, the dots, and the word "patient."',
+   breadth!==null?'Sector breadth: participation broadening or narrowing confirms or contradicts the index.':null,
+   hy!==null?'HY spreads: a fast +100bp widening overrides every other signal on this page.':null].filter(Boolean);
+
+  $('thesis').innerHTML=`
+   <div class="thesis-date">DAILY THESIS — ${new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}).toUpperCase()}</div>
+   <h2>THE SETUP</h2><p>${setup}</p>
+   <h2>THE TENSION</h2><p>${tension}</p>
+   <h2>WHAT WOULD CHANGE THE VIEW</h2><p>${change}</p>
+   <h2>TODAY\u2019S WATCHLIST</h2><p class="wl">${wl.map(w=>'▸ '+w).join('<br>')}</p>
+   <h2>METHOD</h2><p style="color:var(--muted);font-size:13px">This thesis is generated from transparent rules over the data on the Terminal tab — the same numbers, narrated. It is a study aid for understanding how macro inputs interact, not investment advice.</p>`;
+}
+
+/* ================= boot ================= */
+async function load(){
+  if(location.protocol==='file:'){
+    $('setup-notice').innerHTML=`<div class="notice"><strong>Almost there:</strong> this page needs its server — double-click <code>start-terminal.bat</code> in the folder (Windows), or run <code>FRED_API_KEY=your_key node server.js</code> and open <code>http://localhost:3000</code>.</div>`;
+    return;}
+  $('stamp').textContent=new Date().toISOString().slice(0,16).replace('T',' ')+' UTC';
+  $('setup-notice').innerHTML='';
+  scores=null;regime=null;newsState=null;sectorState=null;volState=null;
+  buildPicker();buildBoard();
+  loadNews();loadSectors();loadVol();
+  let keyProblem=null;
+  await Promise.all(ALL_SERIES.map(async id=>{
+    try{let obs=await fetchSeries(id);
+      if(TRANSFORM[id])obs=TRANSFORM[id](obs);
+      state[id]={obs,latest:last(obs)};}
+    catch(e){if(String(e.message).includes('FRED_API_KEY'))keyProblem=e.message;}
+  }));
+  if(keyProblem){
+    $('setup-notice').innerHTML=`<div class="notice"><strong>One-time setup:</strong> the server needs a FRED API key. Get a free one at <code>fred.stlouisfed.org/docs/api/api_key.html</code> and set it as the <code>FRED_API_KEY</code> environment variable (locally: edit <code>start-terminal.bat</code>; on Vercel: Project → Settings → Environment Variables, then redeploy).</div>`;
+    return;}
+  computeScores();computeRegime();
+  renderWidgets();buildThesis();
+}
+$('refresh').addEventListener('click',load);
+document.addEventListener('click',e=>{const p=$('picker');if(p.open&&!p.contains(e.target))p.open=false;});
+load();
+</script>
+</body>
+</html>
